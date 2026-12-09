@@ -83,3 +83,18 @@ TABLES = {
         _NOTES,
     ]),
 }
+
+# Subtypes: feature class -> (subtype field, default code, {code: name})
+SUBTYPES = {
+    "StormInlet": ("INLETTYPE", 1, {
+        1: "Curb opening", 2: "Grate inlet", 3: "Combination", 4: "Manhole"}),
+}
+
+# Feature classes that store photos as attachments
+ATTACHMENTS = ["StormInlet", "StormOutfall", "OpenChannel"]
+
+# Relationship classes: name -> (origin, destination, origin key, foreign key)
+RELATIONSHIPS = {
+    "StormInlet_InletInspection": (
+        "StormInlet", "InletInspection", "FACILITYID", "INLET_ID"),
+}
