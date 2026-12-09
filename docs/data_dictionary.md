@@ -10,6 +10,11 @@ here must be made in both; the schema test (Day 7) fails if they disagree.
   field form; attribute rules enforce the same in the geodatabase
 - **Automatic** fields are filled by the geodatabase, ArcGIS Field Maps or an
   attribute rule, never typed
+- **IDs** come from database sequences. They are unique but can skip numbers,
+  because a save the rules refuse still uses up its number
+- **Attribute rules** are listed in `scripts/rules.py` and checked by
+  `scripts/test_rules.py`. `StreetCenterline` is a copy of the city's street
+  layer, kept in the geodatabase for the nearest-street rule
 
 ## Feature classes
 

@@ -7,6 +7,7 @@ repo is the only source of truth. Run with ArcGIS Pro's Python:
 
 Day 4: domains, feature classes, fields and editor tracking.
 Day 5: subtypes, photo attachments and the inlet-inspection relationship.
+Day 6: ID sequences, a street-centerline copy and attribute rules.
 """
 
 import os
@@ -19,9 +20,11 @@ import arcpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from schema import (ATTACHMENTS, DOMAINS, EPSG, GDB_NAME,  # noqa: E402
                     RELATIONSHIPS, SUBTYPES, TABLES)
+from rules import RULES, SEQUENCES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 GDB = ROOT / "data" / GDB_NAME
+STREETS = ROOT / "data" / "reference" / "lcg_reference.gpkg" / "main.streets"
 
 
 def create_gdb():
@@ -81,6 +84,33 @@ def create_relationships():
         print(f"  relationship {name}: {origin}.{pk} 1:M {dest}.{fk}")
 
 
+def create_sequences():
+    for name, start in SEQUENCES.items():
+        arcpy.management.CreateDatabaseSequence(str(GDB), name, start, 1)
+    print(f"  sequences: {', '.join(SEQUENCES)}")
+
+
+def import_streets():
+    """Copy city street centerlines in, for the nearest-street rule."""
+    arcpy.conversion.ExportFeatures(str(STREETS), str(GDB / "StreetCenterline"))
+    n = int(arcpy.management.GetCount(str(GDB / "StreetCenterline"))[0])
+    print(f"  StreetCenterline: {n} segments")
+
+
+def add_rules():
+    for name in {r[0] for r in RULES}:
+        arcpy.management.AddGlobalIDs(str(GDB / name))  # rules need GlobalIDs
+    for fc, rule, kind, field, arcade, triggers, err_no, err_msg in RULES:
+        arcpy.management.AddAttributeRule(
+            str(GDB / fc), rule, kind, arcade.strip(),
+            is_editable="EDITABLE",
+            triggering_events=triggers.split(";"),
+            error_number=err_no or "", error_message=err_msg or "",
+            field=field or "",
+            exclude_from_client_evaluation="EXCLUDE")
+        print(f"  rule {fc}: {rule} ({kind.lower()})")
+
+
 def main():
     arcpy.env.overwriteOutput = True
     print(f"Building {GDB.relative_to(ROOT)}")
@@ -90,6 +120,9 @@ def main():
     create_subtypes()
     enable_attachments()
     create_relationships()
+    create_sequences()
+    import_streets()
+    add_rules()
     print("Done")
 
 
