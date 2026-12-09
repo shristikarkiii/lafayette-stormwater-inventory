@@ -6,6 +6,7 @@ repo is the only source of truth. Run with ArcGIS Pro's Python:
     propy scripts/build_gdb.py
 
 Day 4: domains, feature classes, fields and editor tracking.
+Day 5: subtypes, photo attachments and the inlet-inspection relationship.
 """
 
 import os
@@ -16,7 +17,8 @@ from pathlib import Path
 import arcpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from schema import DOMAINS, EPSG, GDB_NAME, TABLES  # noqa: E402
+from schema import (ATTACHMENTS, DOMAINS, EPSG, GDB_NAME,  # noqa: E402
+                    RELATIONSHIPS, SUBTYPES, TABLES)
 
 ROOT = Path(__file__).resolve().parents[1]
 GDB = ROOT / "data" / GDB_NAME
@@ -55,12 +57,39 @@ def create_tables():
         print(f"  {name} ({kind}): {len(fields)} fields")
 
 
+def create_subtypes():
+    for name, (field, default, subtypes) in SUBTYPES.items():
+        path = str(GDB / name)
+        arcpy.management.SetSubtypeField(path, field)
+        for code, label in subtypes.items():
+            arcpy.management.AddSubtype(path, code, label)
+        arcpy.management.SetDefaultSubtype(path, default)
+        print(f"  {name} subtypes on {field}: {len(subtypes)}")
+
+
+def enable_attachments():
+    for name in ATTACHMENTS:
+        arcpy.management.EnableAttachments(str(GDB / name))
+    print(f"  attachments on {', '.join(ATTACHMENTS)}")
+
+
+def create_relationships():
+    for name, (origin, dest, pk, fk) in RELATIONSHIPS.items():
+        arcpy.management.CreateRelationshipClass(
+            str(GDB / origin), str(GDB / dest), str(GDB / name), "SIMPLE",
+            "Inspections", "Inlet", "NONE", "ONE_TO_MANY", "NONE", pk, fk)
+        print(f"  relationship {name}: {origin}.{pk} 1:M {dest}.{fk}")
+
+
 def main():
     arcpy.env.overwriteOutput = True
     print(f"Building {GDB.relative_to(ROOT)}")
     create_gdb()
     create_domains()
     create_tables()
+    create_subtypes()
+    enable_attachments()
+    create_relationships()
     print("Done")
 
 
